@@ -100,7 +100,7 @@ npm start
 npm run check
 ```
 
-`npm run check` performs Node.js syntax checks on the core server and route files.
+`npm run check` performs Node.js syntax checks on the server, routes, middleware, and frontend JavaScript. GitHub Actions runs this check on pushes and pull requests to `main`.
 
 ## Security and scope
 
