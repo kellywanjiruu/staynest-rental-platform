@@ -221,13 +221,13 @@ const guestBookingItem = (booking) => `
 
 const hostBookingItem = (booking) => `
   <article class="host-property-item">
-    <h4>${booking.property_title}</h4>
+    <h4>${escapeHtml(booking.property_title)}</h4>
     <p class="property-meta">Guest: ${escapeHtml(booking.guest_name || "Unknown")}</p>
-    <p class="property-meta">${booking.check_in} to ${booking.check_out} · ${formatKes(booking.total_price)}</p>
-    <p class="property-meta">Status: <span id="host-booking-status-${Number(booking.id)}" style="font-weight: 700; color: ${booking.status === 'confirmed' ? '#10b981' : booking.status === 'cancelled' ? '#ef4444' : '#f59e0b'}">${booking.status}</span></p>
+    <p class="property-meta">${escapeHtml(booking.check_in)} to ${escapeHtml(booking.check_out)} · ${formatKes(booking.total_price)}</p>
+    <p class="property-meta">Status: <span id="host-booking-status-${Number(booking.id)}" style="font-weight: 700; color: ${booking.status === 'confirmed' ? '#10b981' : booking.status === 'cancelled' ? '#ef4444' : '#f59e0b'}">${escapeHtml(booking.status)}</span></p>
     <div class="host-booking-actions">
       <button type="button" class="ghost-btn host-booking-update-btn" data-booking-id="${Number(booking.id)}" data-status="confirmed">Confirm</button>
-      <button type="button" class="ghost-btn host-booking-update-btn" data-booking-id="${booking.id}" data-status="cancelled">Cancel</button>
+      <button type="button" class="ghost-btn host-booking-update-btn" data-booking-id="${Number(booking.id)}" data-status="cancelled">Cancel</button>
     </div>
     <p class="booking-message" id="host-booking-message-${Number(booking.id)}"></p>
   </article>
