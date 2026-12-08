@@ -47,3 +47,13 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
   expires_at TIMESTAMP NOT NULL,
   created_at TIMESTAMP DEFAULT NOW()
 );
+
+-- Query indexes used by availability and dashboard endpoints.
+CREATE INDEX IF NOT EXISTS idx_properties_host_created
+  ON properties (host_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_bookings_property_dates_status
+  ON bookings (property_id, check_in, check_out, status);
+CREATE INDEX IF NOT EXISTS idx_bookings_guest_created
+  ON bookings (guest_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_expiry
+  ON auth_sessions (user_id, expires_at);
