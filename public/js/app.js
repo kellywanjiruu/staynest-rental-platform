@@ -106,6 +106,15 @@ const escapeHtml = (value) =>
     "'": "&#39;",
   })[character]);
 
+const safeImageUrl = (value) => {
+  try {
+    const parsed = new URL(String(value || fallbackImage), window.location.origin);
+    return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : fallbackImage;
+  } catch {
+    return fallbackImage;
+  }
+};
+
 const formatKes = (value) => {
   const amount = Number(value || 0);
   return `KSh ${amount.toLocaleString("en-KE", { maximumFractionDigits: 0 })}`;
@@ -145,7 +154,7 @@ const propertyCard = (property) => {
       <div class="card-media-wrapper">
         <img
           class="property-image"
-          src="${escapeHtml(property.cover_image_url || fallbackImage)}"
+          src="${escapeHtml(safeImageUrl(property.cover_image_url))}"
           alt="${escapeHtml(property.title)}"
           loading="lazy"
         />
