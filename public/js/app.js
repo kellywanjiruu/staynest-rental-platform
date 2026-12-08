@@ -181,7 +181,7 @@ const propertyCard = (property) => {
             </label>
             <label>
               Check-out
-              <input type="date" class="check-out" data-property-id="${property.id}" />
+              <input type="date" class="check-out" data-property-id="${Number(property.id)}" />
             </label>
           </div>
           
@@ -200,11 +200,11 @@ const today = new Date().toISOString().split("T")[0];
 const hostPropertyItem = (property) => `
   <article class="host-property-item">
     <h4>${escapeHtml(property.title)}</h4>
-    <p class="property-meta">${property.city}, ${property.country} · ${formatKes(property.price_per_night)}/night</p>
+    <p class="property-meta">${escapeHtml(property.city)}, ${escapeHtml(property.country)} · ${formatKes(property.price_per_night)}/night</p>
     <div class="host-block-row">
       <input type="date" class="block-start" data-property-id="${Number(property.id)}" min="${today}" />
-      <input type="date" class="block-end" data-property-id="${property.id}" min="${today}" />
-      <button type="button" class="book-btn block-dates-btn" data-property-id="${property.id}">Block dates</button>
+      <input type="date" class="block-end" data-property-id="${Number(property.id)}" min="${today}" />
+      <button type="button" class="book-btn block-dates-btn" data-property-id="${Number(property.id)}">Block dates</button>
     </div>
     <p class="booking-message" id="host-block-message-${Number(property.id)}"></p>
   </article>
@@ -444,7 +444,13 @@ const openPropertyModal = (propertyId) => {
     return;
   }
 
-  modalImage.src = property.cover_image_url || fallbackImage;
+  const imageUrl = property.cover_image_url || fallbackImage;
+  try {
+    const parsedImageUrl = new URL(imageUrl, window.location.origin);
+    modalImage.src = ["http:", "https:"].includes(parsedImageUrl.protocol) ? parsedImageUrl.href : fallbackImage;
+  } catch {
+    modalImage.src = fallbackImage;
+  }
   modalTitle.textContent = property.title;
   modalLocation.textContent = `${property.city}, ${property.country}`;
   modalPrice.textContent = `${formatKes(property.price_per_night)} / night · up to ${property.max_guests} guests`;
@@ -464,7 +470,7 @@ const openPropertyModal = (propertyId) => {
     <div class="modal-amenities-grid">
       ${meta.amenities.map(amenity => `
         <div class="modal-amenity-badge">
-          <span>${amenity}</span>
+          <span>${escapeHtml(amenity)}</span>
         </div>
       `).join("")}
     </div>
@@ -477,9 +483,9 @@ const openPropertyModal = (propertyId) => {
       ${meta.attractions.map(attr => `
         <div class="modal-attraction-item">
           <div class="modal-attraction-label">
-            <span>${attr.name}</span>
+            <span>${escapeHtml(attr.name)}</span>
           </div>
-          <span class="modal-attraction-distance">${attr.distance}</span>
+          <span class="modal-attraction-distance">${escapeHtml(attr.distance)}</span>
         </div>
       `).join("")}
     </div>
