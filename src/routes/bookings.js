@@ -61,41 +61,62 @@ router.patch("/:bookingId/status", requireAuth, async (req, res) => {
   }
 
   const client = await pool.connect();
+  let transactionOpen = false;
   try {
     await client.query("BEGIN");
+    transactionOpen = true;
+
+    // Acquire the same property lock as booking creation before locking a booking row.
+    const initial = await client.query(
+      `SELECT b.property_id
+       FROM bookings b JOIN properties p ON p.id = b.property_id
+       WHERE b.id = $1 AND p.host_id = $2`,
+      [bookingId, req.user.id]
+    );
+    if (!initial.rows.length) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(404).json({ message: "Booking not found for this host." });
+    }
+
+    const propertyId = Number(initial.rows[0].property_id);
+    await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [propertyId]);
     const bookingResult = await client.query(
-      `SELECT b.id, b.property_id, b.status
+      `SELECT b.id, b.property_id, b.status, b.check_in, b.check_out
        FROM bookings b JOIN properties p ON p.id = b.property_id
        WHERE b.id = $1 AND p.host_id = $2 FOR UPDATE OF b`,
       [bookingId, req.user.id]
     );
     if (!bookingResult.rows.length) {
       await client.query("ROLLBACK");
+      transactionOpen = false;
       return res.status(404).json({ message: "Booking not found for this host." });
     }
+
     const booking = bookingResult.rows[0];
-    if (booking.status === "cancelled" && status === "confirmed") {
+    if (status === "confirmed" && booking.status !== "confirmed") {
       const conflict = await client.query(
         `SELECT 1 FROM bookings
-         WHERE property_id = $1 AND id <> $2 AND status = 'confirmed'
-         AND check_in < (SELECT check_out FROM bookings WHERE id = $2)
-         AND check_out > (SELECT check_in FROM bookings WHERE id = $2)
-         LIMIT 1`,
-        [booking.property_id, bookingId]
+         WHERE property_id = $1 AND id <> $2 AND status IN ('confirmed', 'pending')
+         AND check_in < $4::date AND check_out > $3::date LIMIT 1`,
+        [propertyId, bookingId, booking.check_in, booking.check_out]
       );
       if (conflict.rows.length) {
         await client.query("ROLLBACK");
-        return res.status(409).json({ message: "These dates now conflict with another confirmed booking." });
+        transactionOpen = false;
+        return res.status(409).json({ message: "These dates now conflict with another active booking." });
       }
     }
+
     const updated = await client.query(
       "UPDATE bookings SET status = $2 WHERE id = $1 RETURNING id, status",
       [bookingId, status]
     );
     await client.query("COMMIT");
+    transactionOpen = false;
     return res.json({ booking: updated.rows[0] });
   } catch (error) {
-    await client.query("ROLLBACK");
+    if (transactionOpen) await client.query("ROLLBACK");
     console.error("Failed to update booking status:", error.message);
     return res.status(500).json({ message: "Failed to update booking status." });
   } finally {
