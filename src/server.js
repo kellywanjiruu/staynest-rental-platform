@@ -18,6 +18,7 @@ const __dirname = path.dirname(__filename);
 const publicDirectory = path.join(__dirname, "..", "public");
 const allowedOrigins = new Set([
   "https://staynest-rental-platform.vercel.app",
+  "https://staynest-rental-platform.onrender.com",
   ...(process.env.CORS_ORIGINS || "").split(",").map((origin) => origin.trim()).filter(Boolean),
 ]);
 
