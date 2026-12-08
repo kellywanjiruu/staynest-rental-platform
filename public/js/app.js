@@ -97,13 +97,30 @@ const fallbackProperties = [
   },
 ];
 
+const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+
 const formatKes = (value) => {
   const amount = Number(value || 0);
   return `KSh ${amount.toLocaleString("en-KE", { maximumFractionDigits: 0 })}`;
 };
 
 // Favorites Ledger
-let favorites = JSON.parse(localStorage.getItem("staynest_favorites") || "[]");
+let favorites = [];
+try {
+  const savedFavorites = JSON.parse(localStorage.getItem("staynest_favorites") || "[]");
+  favorites = Array.isArray(savedFavorites)
+    ? savedFavorites.filter((id) => Number.isSafeInteger(Number(id))).map(Number)
+    : [];
+} catch {
+  localStorage.removeItem("staynest_favorites");
+}
 
 const toggleFavorite = (propertyId) => {
   const pid = Number(propertyId);
@@ -128,8 +145,8 @@ const propertyCard = (property) => {
       <div class="card-media-wrapper">
         <img
           class="property-image"
-          src="${property.cover_image_url || fallbackImage}"
-          alt="${property.title}"
+          src="${escapeHtml(property.cover_image_url || fallbackImage)}"
+          alt="${escapeHtml(property.title)}"
           loading="lazy"
         />
         <div class="verified-pill-overlay">
@@ -138,14 +155,14 @@ const propertyCard = (property) => {
         <div class="price-tag-overlay">
           ${formatKes(property.price_per_night)} <span>/ night</span>
         </div>
-        <button type="button" class="favorite-btn-overlay ${isFav}" data-property-id="${property.id}" aria-label="Add to favorites">
+        <button type="button" class="favorite-btn-overlay ${isFav}" data-property-id="${Number(property.id)}" aria-label="Add to favorites">
           ${heartSvg}
         </button>
       </div>
       <div class="property-content">
-        <h4>${property.title}</h4>
+        <h4>${escapeHtml(property.title)}</h4>
         <p class="property-meta" style="font-size: 0.85rem; font-weight: 500; color: var(--muted); margin-bottom: 0.25rem;">
-          ${property.city}, ${property.country}
+          ${escapeHtml(property.city)}, ${escapeHtml(property.country)}
         </p>
         
         <div class="property-details-row">
@@ -155,12 +172,12 @@ const propertyCard = (property) => {
         </div>
 
         <div class="booking-controls">
-          <button type="button" class="ghost-btn view-details-btn" data-property-id="${property.id}">View details</button>
+          <button type="button" class="ghost-btn view-details-btn" data-property-id="${Number(property.id)}">View details</button>
           
           <div class="booking-dates-grid">
             <label>
               Check-in
-              <input type="date" class="check-in" data-property-id="${property.id}" />
+              <input type="date" class="check-in" data-property-id="${Number(property.id)}" />
             </label>
             <label>
               Check-out
@@ -168,10 +185,10 @@ const propertyCard = (property) => {
             </label>
           </div>
           
-          <div class="price-breakdown-card hidden" id="price-display-${property.id}"></div>
+          <div class="price-breakdown-card hidden" id="price-display-${Number(property.id)}"></div>
 
-          <button type="button" class="book-btn book-now-btn" data-property-id="${property.id}">Book now</button>
-          <p class="booking-message" id="booking-message-${property.id}"></p>
+          <button type="button" class="book-btn book-now-btn" data-property-id="${Number(property.id)}">Book now</button>
+          <p class="booking-message" id="booking-message-${Number(property.id)}"></p>
         </div>
       </div>
     </article>
@@ -182,37 +199,37 @@ const today = new Date().toISOString().split("T")[0];
 
 const hostPropertyItem = (property) => `
   <article class="host-property-item">
-    <h4>${property.title}</h4>
+    <h4>${escapeHtml(property.title)}</h4>
     <p class="property-meta">${property.city}, ${property.country} · ${formatKes(property.price_per_night)}/night</p>
     <div class="host-block-row">
-      <input type="date" class="block-start" data-property-id="${property.id}" min="${today}" />
+      <input type="date" class="block-start" data-property-id="${Number(property.id)}" min="${today}" />
       <input type="date" class="block-end" data-property-id="${property.id}" min="${today}" />
       <button type="button" class="book-btn block-dates-btn" data-property-id="${property.id}">Block dates</button>
     </div>
-    <p class="booking-message" id="host-block-message-${property.id}"></p>
+    <p class="booking-message" id="host-block-message-${Number(property.id)}"></p>
   </article>
 `;
 
 const guestBookingItem = (booking) => `
   <article class="host-property-item">
-    <h4>${booking.property_title}</h4>
-    <p class="property-meta">${booking.city}, ${booking.country}</p>
-    <p class="property-meta">${booking.check_in} to ${booking.check_out} · ${formatKes(booking.total_price)}</p>
-    <p class="property-meta">Status: <span style="font-weight: 700; color: ${booking.status === 'confirmed' ? '#10b981' : booking.status === 'cancelled' ? '#ef4444' : '#f59e0b'}">${booking.status}</span></p>
+    <h4>${escapeHtml(booking.property_title)}</h4>
+    <p class="property-meta">${escapeHtml(booking.city)}, ${escapeHtml(booking.country)}</p>
+    <p class="property-meta">${escapeHtml(booking.check_in)} to ${escapeHtml(booking.check_out)} · ${formatKes(booking.total_price)}</p>
+    <p class="property-meta">Status: <span style="font-weight: 700; color: ${booking.status === 'confirmed' ? '#10b981' : booking.status === 'cancelled' ? '#ef4444' : '#f59e0b'}">${escapeHtml(booking.status)}</span></p>
   </article>
 `;
 
 const hostBookingItem = (booking) => `
   <article class="host-property-item">
     <h4>${booking.property_title}</h4>
-    <p class="property-meta">Guest: ${booking.guest_name || "Unknown"}</p>
+    <p class="property-meta">Guest: ${escapeHtml(booking.guest_name || "Unknown")}</p>
     <p class="property-meta">${booking.check_in} to ${booking.check_out} · ${formatKes(booking.total_price)}</p>
-    <p class="property-meta">Status: <span id="host-booking-status-${booking.id}" style="font-weight: 700; color: ${booking.status === 'confirmed' ? '#10b981' : booking.status === 'cancelled' ? '#ef4444' : '#f59e0b'}">${booking.status}</span></p>
+    <p class="property-meta">Status: <span id="host-booking-status-${Number(booking.id)}" style="font-weight: 700; color: ${booking.status === 'confirmed' ? '#10b981' : booking.status === 'cancelled' ? '#ef4444' : '#f59e0b'}">${booking.status}</span></p>
     <div class="host-booking-actions">
-      <button type="button" class="ghost-btn host-booking-update-btn" data-booking-id="${booking.id}" data-status="confirmed">Confirm</button>
+      <button type="button" class="ghost-btn host-booking-update-btn" data-booking-id="${Number(booking.id)}" data-status="confirmed">Confirm</button>
       <button type="button" class="ghost-btn host-booking-update-btn" data-booking-id="${booking.id}" data-status="cancelled">Cancel</button>
     </div>
-    <p class="booking-message" id="host-booking-message-${booking.id}"></p>
+    <p class="booking-message" id="host-booking-message-${Number(booking.id)}"></p>
   </article>
 `;
 
@@ -781,7 +798,7 @@ const loadGuestBookings = async () => {
     updateInsights();
   } catch (error) {
     guestBookingsCache = [];
-    guestBookingsList.innerHTML = `<div class="empty-state">${error.message}</div>`;
+    guestBookingsList.textContent = error.message;
     updateInsights();
   }
 };
@@ -813,7 +830,7 @@ const loadHostBookings = async () => {
     updateInsights();
   } catch (error) {
     hostBookingsCache = [];
-    hostBookingsList.innerHTML = `<div class="empty-state">${error.message}</div>`;
+    hostBookingsList.textContent = error.message;
     updateInsights();
   }
 };
