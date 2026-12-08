@@ -152,6 +152,8 @@ router.post("/:propertyId/block-dates", requireAuth, async (req, res) => {
   }
 
   try {
+    // Share the same per-property lock used by booking creation to avoid races.
+    await pool.query("SELECT pg_advisory_xact_lock($1::bigint)", [propertyId]);
     const owner = await pool.query("SELECT host_id FROM properties WHERE id = $1", [propertyId]);
     if (!owner.rows.length) return res.status(404).json({ message: "Property not found." });
     if (req.user.role !== "host" || Number(owner.rows[0].host_id) !== req.user.id) {
