@@ -1,8 +1,10 @@
 INSERT INTO users (full_name, email, password_hash, role)
 VALUES
-  ('Demo Host', 'host@staynest.dev', 'demo_hash', 'host'),
-  ('Demo Guest', 'guest@staynest.dev', 'demo_hash', 'guest')
-ON CONFLICT (email) DO NOTHING;
+  ('Demo Host', 'host@staynest.dev', 'scrypt$staynest-demo-salt-2026$05e16ffc677bc2e7684d8d5e702811591ffd25c466dbacd97f78428eea00640a678da96b8d4971d2360d015c29e610ba949c9d4d6049dd5b27b70652af368a0d', 'host'),
+  ('Demo Guest', 'guest@staynest.dev', 'scrypt$staynest-demo-salt-2026$05e16ffc677bc2e7684d8d5e702811591ffd25c466dbacd97f78428eea00640a678da96b8d4971d2360d015c29e610ba949c9d4d6049dd5b27b70652af368a0d', 'guest')
+ON CONFLICT (email) DO UPDATE
+SET password_hash = EXCLUDED.password_hash,
+    role = EXCLUDED.role;
 
 INSERT INTO properties (host_id, title, description, city, country, price_per_night, max_guests, cover_image_url)
 SELECT u.id,
