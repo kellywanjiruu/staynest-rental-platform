@@ -151,36 +151,53 @@ router.post("/:propertyId/block-dates", requireAuth, async (req, res) => {
     return res.status(400).json({ message: "Choose valid future dates in YYYY-MM-DD format; end date must follow start date." });
   }
 
+  const client = await pool.connect();
+  let transactionOpen = false;
   try {
-    // Share the same per-property lock used by booking creation to avoid races.
-    await pool.query("SELECT pg_advisory_xact_lock($1::bigint)", [propertyId]);
-    const owner = await pool.query("SELECT host_id FROM properties WHERE id = $1", [propertyId]);
-    if (!owner.rows.length) return res.status(404).json({ message: "Property not found." });
+    await client.query("BEGIN");
+    transactionOpen = true;
+    await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [propertyId]);
+
+    const owner = await client.query("SELECT host_id FROM properties WHERE id = $1", [propertyId]);
+    if (!owner.rows.length) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      return res.status(404).json({ message: "Property not found." });
+    }
     if (req.user.role !== "host" || Number(owner.rows[0].host_id) !== req.user.id) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
       return res.status(403).json({ message: "Only the listing host can block dates." });
     }
 
-    const booked = await pool.query(
+    const booked = await client.query(
       `SELECT 1 FROM bookings WHERE property_id = $1
        AND status IN ('confirmed', 'pending')
        AND check_in < $3::date AND check_out > $2::date LIMIT 1`,
       [propertyId, startDate, endDate]
     );
     if (booked.rows.length) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
       return res.status(409).json({ message: "Some selected dates already have bookings and cannot be blocked." });
     }
 
-    await pool.query(
+    await client.query(
       `INSERT INTO availability (property_id, day, is_available)
        SELECT $1, day::date, FALSE
        FROM generate_series($2::date, ($3::date - INTERVAL '1 day'), INTERVAL '1 day') AS day
        ON CONFLICT (property_id, day) DO UPDATE SET is_available = FALSE`,
       [propertyId, startDate, endDate]
     );
+    await client.query("COMMIT");
+    transactionOpen = false;
     return res.status(201).json({ message: "Dates blocked successfully." });
   } catch (error) {
+    if (transactionOpen) await client.query("ROLLBACK");
     console.error("Failed to block dates:", error.message);
     return res.status(500).json({ message: "Failed to block dates." });
+  } finally {
+    client.release();
   }
 });
 
